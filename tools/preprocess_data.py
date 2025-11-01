@@ -25,6 +25,7 @@ import hashlib
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+import soundfile as sf
 import numpy as np
 import torch
 import torchaudio
@@ -239,18 +240,20 @@ def save_numpy(path: Path, array: np.ndarray) -> None:
 
 
 def process_sample(
-    sample: Dict[str, Any],
+    sample: str,
     tokenizer: TextTokenizer,
     semantic_codec,
     semantic_extractor: SemanticExtractor,
     gpt: UnifiedVoice,
     dirs: Dict[str, Path],
 ) -> Dict[str, Any] | None:
+
     audio_path = Path(sample["audio"]).expanduser()
+    audio_path = Path(sample.split("|")[0]).expanduser()
     if not audio_path.is_file():
         return None
 
-    text = clean_text(sample.get("text", ""))
+    text = clean_text(sample.split("|")[3])
     text_tokens = tokenizer.tokenize(text)
     if not text_tokens:
         return None
@@ -284,12 +287,21 @@ def process_sample(
     save_numpy(emo_path, emo_vec)
     save_numpy(text_path, text_ids)
 
+    f = sf.SoundFile('your_audio_file.wav')
+
+    # Get the number of frames (samples) and the sample rate
+    num_samples = f.frames
+    sample_rate = f.samplerate
+
+    # Calculate the duration in seconds
+    duration_seconds = num_samples / sample_rate
+
     entry = {
         "id": uid,
         "audio_path": str(audio_path),
         "text": text,
-        "speaker": sample.get("speaker", ""),
-        "language": sample.get("language", ""),
+        "speaker": "ja_00",
+        "language": "ja",
         "duration": sample.get("duration"),
         "text_ids_path": str(text_path),
         "text_len": int(text_ids.size),

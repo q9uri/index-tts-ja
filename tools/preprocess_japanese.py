@@ -25,7 +25,7 @@ import re
 import hashlib
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
-
+import soundfile as sf
 import numpy as np
 import torch
 import torchaudio
@@ -38,7 +38,7 @@ from indextts.utils.front import TextNormalizer, TextTokenizer
 from indextts.utils.maskgct_utils import build_semantic_codec, build_semantic_model
 from huggingface_hub import hf_hub_download
 import safetensors.torch
-
+from indextts.text.japanese import g2p
 
 def load_existing_ids(manifest_path: Path) -> set[str]:
     ids: set[str] = set()
@@ -81,9 +81,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=Path("JA_yodas_dataset/ja_yodas_train.jsonl"),
+        default=Path("output/slicer_opt.list"),
         help="Source manifest (JSONL) with fields id/text/audio/speaker/language.",
     )
+    #parser.add_argument(
+    #    "--manifest",
+    #    type=Path,
+    #    default=Path("JA_yodas_dataset/ja_yodas_train.jsonl"),
+    #    help="Source manifest (JSONL) with fields id/text/audio/speaker/language.",
+    #)
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -93,7 +99,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--tokenizer",
         type=Path,
-        default=Path("checkpoints/japanese_bpe.model"),
+        default=Path("checkpoints/bpe.model"),
         help="Path to the trained SentencePiece model.",
     )
     parser.add_argument(
@@ -148,13 +154,13 @@ def parse_args() -> argparse.Namespace:
 SPEAKER_PATTERN = re.compile(r"^\s*(?:speaker|spk)\s*\d+\s*[:：]\s*", re.IGNORECASE)
 
 
-def clean_text(text: str) -> str:
-    """Remove conversation markers like 'Speaker 1:' while keeping Japanese content."""
-    text = text.strip()
-    text = text.replace("\u3000", " ")
-    text = text.replace("\xa0", " ")
-    text = SPEAKER_PATTERN.sub("", text)
-    return text.strip()
+#def clean_text(text: str) -> str:
+#    """Remove conversation markers like 'Speaker 1:' while keeping Japanese content."""
+#    text = text.strip()
+#    text = text.replace("\u3000", " ")
+#    text = text.replace("\xa0", " ")
+#    text = SPEAKER_PATTERN.sub("", text)
+#    return text.strip()
 
 
 def load_audio(path: Path, target_sr: int) -> Tuple[torch.Tensor, int]:
@@ -232,11 +238,16 @@ def process_sample(
     gpt: UnifiedVoice,
     dirs: Dict[str, Path],
 ) -> Dict[str, Any] | None:
-    audio_path = Path(sample["audio"]).expanduser()
+    audio_path = Path(sample.split("|")[0]).expanduser()
     if not audio_path.is_file():
         return None
 
-    text = clean_text(sample.get("text", ""))
+    text = sample.split("|")[3]
+    try:
+        text = g2p(text)
+    except:
+        return None
+
     text_tokens = tokenizer.tokenize(text, language="ja")
     if not text_tokens:
         return None
@@ -259,7 +270,17 @@ def process_sample(
         emo_vec = gpt.get_emovec(feat, cond_lengths.to(feat.device))
         emo_vec = emo_vec.cpu().numpy().astype(np.float32).squeeze(0)
 
-    uid = sample["id"]
+    uid = Path( sample.split("|")[0] ).name
+
+    f = sf.SoundFile(audio_path)
+
+    # Get the number of frames (samples) and the sample rate
+    num_samples = f.frames
+    sample_rate = f.samplerate
+
+    # Calculate the duration in seconds
+    duration_seconds = num_samples / sample_rate
+
     code_path = dirs["codes"] / f"{uid}.npy"
     cond_path = dirs["condition"] / f"{uid}.npy"
     emo_path = dirs["emo"] / f"{uid}.npy"
@@ -274,9 +295,9 @@ def process_sample(
         "id": uid,
         "audio_path": str(audio_path),
         "text": text,
-        "speaker": sample.get("speaker", ""),
-        "language": sample.get("language", "ja"),
-        "duration": sample.get("duration"),
+        "speaker": "ja_00",
+        "language": "ja",
+        "duration": duration_seconds,
         "text_ids_path": str(text_path),
         "text_len": int(text_ids.size),
         "codes_path": str(code_path),
@@ -337,8 +358,13 @@ def main() -> None:
                     break
                 if not line.strip():
                     continue
-                payload = json.loads(line)
-                sample_id = payload["id"]
+
+                # payload = json.loads(line)
+                # sample_id = payload["id"]
+                payload = line
+
+                wav_path = payload.split("|")[0]
+                sample_id = Path(wav_path).name
 
                 if sample_id in train_ids or sample_id in val_ids:
                     skipped += 1

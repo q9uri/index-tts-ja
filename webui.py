@@ -36,7 +36,7 @@ if not os.path.exists(cmd_args.model_dir):
     sys.exit(1)
 
 for file in [
-    "bpe.model",
+    "japanese_bpe.model",
     "gpt.pth",
     "config.yaml",
     "s2mel.pth",
@@ -49,6 +49,7 @@ for file in [
 
 import gradio as gr
 from indextts.infer_v2 import IndexTTS2
+from indextts.text.japanese import g2p
 from tools.i18n.i18n import I18nAuto
 
 i18n = I18nAuto(language="Auto")
@@ -62,7 +63,8 @@ tts = IndexTTS2(model_dir=cmd_args.model_dir,
 # 支持的语言列表
 LANGUAGES = {
     "中文": "zh_CN",
-    "English": "en_US"
+    "English": "en_US",
+    "日本語": "ja_JP",
 }
 EMO_CHOICES_ALL = [i18n("与音色参考音频相同"),
                 i18n("使用情感参考音频"),
@@ -152,7 +154,7 @@ def gen_single(emo_control_method,prompt, text,
         emo_text = None
 
     print(f"Emo control mode:{emo_control_method},weight:{emo_weight},vec:{vec}")
-    output = tts.infer(spk_audio_prompt=prompt, text=text,
+    output = tts.infer(spk_audio_prompt=prompt, text= g2p(text) ,
                        output_path=output_path,
                        emo_audio_prompt=emo_ref_path, emo_alpha=emo_weight,
                        emo_vector=vec,
@@ -252,11 +254,11 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
                     gr.Markdown(f"**{i18n('GPT2 采样设置')}** _{i18n('参数会影响音频多样性和生成速度详见')} [Generation strategies](https://huggingface.co/docs/transformers/main/en/generation_strategies)._")
                     with gr.Row():
                         do_sample = gr.Checkbox(label="do_sample", value=True, info=i18n("是否进行采样"))
-                        temperature = gr.Slider(label="temperature", minimum=0.1, maximum=2.0, value=0.8, step=0.1)
+                        temperature = gr.Slider(label="temperature", minimum=0.1, maximum=0.5, value=0.1, step=0.01)
                     with gr.Row():
-                        top_p = gr.Slider(label="top_p", minimum=0.0, maximum=1.0, value=0.8, step=0.01)
-                        top_k = gr.Slider(label="top_k", minimum=0, maximum=100, value=30, step=1)
-                        num_beams = gr.Slider(label="num_beams", value=3, minimum=1, maximum=10, step=1)
+                        top_p = gr.Slider(label="top_p", minimum=0.9, maximum=1.0, value=0.99, step=0.0001)
+                        top_k = gr.Slider(label="top_k", minimum=50, maximum=1000, value=50, step=1)
+                        num_beams = gr.Slider(label="num_beams", value=1, minimum=1, maximum=1, step=1)
                     with gr.Row():
                         repetition_penalty = gr.Number(label="repetition_penalty", precision=None, value=10.0, minimum=0.1, maximum=20.0, step=0.1)
                         length_penalty = gr.Number(label="length_penalty", precision=None, value=0.0, minimum=-2.0, maximum=2.0, step=0.1)

@@ -38,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--vocab-size",
         type=int,
-        default=12000,
+        default=6000, #12000
         help="Desired vocabulary size.",
     )
     parser.add_argument(

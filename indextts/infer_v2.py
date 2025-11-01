@@ -28,10 +28,10 @@ from indextts.s2mel.modules.campplus.DTDNN import CAMPPlus
 from indextts.s2mel.modules.audio import mel_spectrogram
 
 from transformers import AutoTokenizer
-from modelscope import AutoModelForCausalLM
+#from modelscope import AutoModelForCausalLM
 from huggingface_hub import hf_hub_download
 import safetensors
-from transformers import SeamlessM4TFeatureExtractor
+from transformers import SeamlessM4TFeatureExtractor, AutoModelForCausalLM
 import random
 import torch.nn.functional as F
 
