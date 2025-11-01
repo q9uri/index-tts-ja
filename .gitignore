@@ -28,4 +28,14 @@ desktop.ini
 /cache/
 /checkpoints/*
 !/checkpoints/*.yaml
+/checkpoints_orig/*
 /outputs/
+/processed_data*/
+/trained_ckpts/
+/gpt_sovits_data/
+/indextts/text/lib/ko/*
+/indextts/text/lib/ja/*
+/indextts/text/lib/ch/*
+/indextts/text/lib/utils/*
+!/indextts/text/lib/ja/voicevox_g2p
+/unuse/
