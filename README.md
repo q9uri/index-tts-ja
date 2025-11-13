@@ -4,6 +4,20 @@
   - Preprocess data to train on
   - Possible to train another language from scratch with enough data (need more testing)
 
+currentry supported japanese only
+ how to train (read this)
+ ./example.md
+
+download custom pretrain models
+https://huggingface.co/WariHima/index-tts-japanese-prosody
+
+and other orginal index-tts2 file need. 
+
+36000+6000x8x6cycle_steps.pth rename to gpt.pth, copy to ./checkpoints.
+japanese-bpe.model to  ./checkpoints, don't be rename.
+
+run webui
+python webui.py
 
 <div align="center">
 <img src='assets/index_icon.png' width="250"/>
