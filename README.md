@@ -11,7 +11,9 @@ currentry supported japanese only
 download custom pretrain models
 https://huggingface.co/WariHima/index-tts-japanese-prosody
 
-and other orginal index-tts2 file need. 
+and other orginal index-tts2 file need.
+
+need cuda 12.8 and vram 8gb
 
 36000+6000x8x6cycle_steps.pth rename to gpt.pth, copy to ./checkpoints.
 japanese-bpe.model to  ./checkpoints, don't be rename.
