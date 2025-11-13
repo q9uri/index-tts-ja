@@ -3,23 +3,53 @@
   - Train a new tokenizer for langauges
   - Preprocess data to train on
   - Possible to train another language from scratch with enough data (need more testing)
-
-currentry supported japanese only
- how to train (read this)
+  
+currentry supported japanese only  
+ how to train (read this)  
  ./example.md
+  
+model  pretrain use jvnv courpus,
+cretaed by taakamichi shinosuke sensei and japanese voice actor!
 
-download custom pretrain models
-https://huggingface.co/WariHima/index-tts-japanese-prosody
+and reason-speech-v2-denoized
 
-and other orginal index-tts2 file need.
+original reazon-speech was created by reazon team, 
+source voice was japanese tv 
+wav file under licensed by 日本国著作権の例外項目
 
-need cuda 12.8 and vram 8gb
+denoized by fishaudio. use uvr5
+reupload hf by litagin02
 
-36000+6000x8x6cycle_steps.pth rename to gpt.pth, copy to ./checkpoints.
-japanese-bpe.model to  ./checkpoints, don't be rename.
+anime-whisper-0.3 use create text transcript
+kanji in suppres token,transcripts nearly kana only text.
+
+model was trained sigle rtx 3060 (max 60% setting,power look like rtx a2000)   
+batch size 1, amp don't use (haha, i forgotten. recommend use amp)
+
+gpu was i have'n ローカルllmに向き合う会 hackason. thx サルドラ (@saldra) ゆづき
+
+may i support me?  
+buy gpu for me amazon.jp [shoplist](https://www.amazon.jp/hz/wishlist/ls/1P9G04X6Z55BK?ref_=wl_shar)
+
+download custom pretrain models  
+https://huggingface.co/WariHima/index-tts-japanese-prosody  
+  
+and other orginal index-tts2 weight file need.  
+  
+infer need cuda 12.8 and vram 8gb
+created voice length * 2 sec,
+  
+36000+6000x8x6cycle_steps.pth rename to gpt.pth, copy to ./checkpoints.  
+japanese-bpe.model to  ./checkpoints, don't be rename.  
 
 run webui
 python webui.py
+
+#### feature 
+
+i create korean g2p,  can train korean lang.  
+if you support this project.  
+dataset, nlp resource, and other any support.
 
 <div align="center">
 <img src='assets/index_icon.png' width="250"/>
