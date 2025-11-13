@@ -42,6 +42,7 @@ from indextts.gpt.model_v2 import UnifiedVoice
 from indextts.utils.front import TextNormalizer, TextTokenizer
 
 
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Finetune IndexTTS2 GPT on Japanese data.")
     parser.add_argument("--train-manifest", type=Path, required=True, help="Training manifest JSONL.")
@@ -200,8 +201,8 @@ class JapaneseGPTDataset(Dataset):
         sample = self.samples[idx]
         text_ids = np.load(sample.text_ids_path, allow_pickle=False).astype(np.int64)
         codes = np.load(sample.codes_path, allow_pickle=False).astype(np.int64)
-        condition = np.load(sample.condition_path, allow_pickle=False).astype(np.float32)
-        emo_vec = np.load(sample.emo_vec_path, allow_pickle=False).astype(np.float32)
+        condition = np.load(sample.condition_path, allow_pickle=False).astype(np.float16)
+        emo_vec = np.load(sample.emo_vec_path, allow_pickle=False).astype(np.float16)
 
         return {
             "id": sample.id,
@@ -438,6 +439,7 @@ def main() -> None:
     tokenizer = load_tokenizer(args.tokenizer)
     model = build_model(args.config, tokenizer, args.base_checkpoint, device)
 
+
     train_dataset = JapaneseGPTDataset(args.train_manifest)
     val_dataset = JapaneseGPTDataset(args.val_manifest)
 
@@ -449,7 +451,7 @@ def main() -> None:
         shuffle=True,
         num_workers=args.num_workers,
         collate_fn=collate_batch,
-        pin_memory=use_cuda,
+        pin_memory=False,#use_cuda,
     )
     val_loader = DataLoader(
         val_dataset,
@@ -457,7 +459,7 @@ def main() -> None:
         shuffle=False,
         num_workers=args.num_workers,
         collate_fn=collate_batch,
-        pin_memory=use_cuda,
+        pin_memory=False,#use_cuda,
     )
 
     optimizer = AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)

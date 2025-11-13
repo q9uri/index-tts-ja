@@ -1,18 +1,15 @@
 zstandard
 vibrato
-sudachipy
-sudachidict_full
-jpreprocess
+
 
 spacy
 ginza
 ja_ginza
 
-jaconv
-kanalizer
+
 pykakasi 
 
-nltk
+#nltk
 sentencepiece
 speach
 google-re2

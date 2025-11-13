@@ -245,8 +245,10 @@ def process_sample(
     text = sample.split("|")[3]
     try:
         text = g2p(text)
+        if len(text) > 50:
+            return
     except:
-        return None
+        return
 
     text_tokens = tokenizer.tokenize(text, language="ja")
     if not text_tokens:
@@ -266,9 +268,9 @@ def process_sample(
         conditioning = gpt.get_conditioning(
             feat.transpose(1, 2), cond_lengths.to(feat.device)
         )
-        conditioning = conditioning.cpu().numpy().astype(np.float32).squeeze(0)
+        conditioning = conditioning.cpu().numpy().astype(np.float16).squeeze(0)
         emo_vec = gpt.get_emovec(feat, cond_lengths.to(feat.device))
-        emo_vec = emo_vec.cpu().numpy().astype(np.float32).squeeze(0)
+        emo_vec = emo_vec.cpu().numpy().astype(np.float16).squeeze(0)
 
     uid = Path( sample.split("|")[0] ).name
 
@@ -354,55 +356,55 @@ def main() -> None:
     try:
         with open(manifest_path, "r", encoding="utf-8") as handle:
             for idx, line in enumerate(tqdm(handle, desc="Preprocessing", unit="utt")):
-                if args.max_samples and processed >= args.max_samples:
-                    break
-                if not line.strip():
-                    continue
+                try:
+                    if args.max_samples and processed >= args.max_samples:
+                        break
+                    if not line.strip():
+                        continue
 
-                # payload = json.loads(line)
-                # sample_id = payload["id"]
-                payload = line
+                    # payload = json.loads(line)
+                    # sample_id = payload["id"]
+                    payload = line
 
-                wav_path = payload.split("|")[0]
-                sample_id = Path(wav_path).name
+                    wav_path = payload.split("|")[0]
+                    sample_id = Path(wav_path).name
 
-                if sample_id in train_ids or sample_id in val_ids:
-                    skipped += 1
-                    continue
-
-                if args.skip_existing:
-                    code_path = dirs["codes"] / f"{sample_id}.npy"
-                    cond_path = dirs["condition"] / f"{sample_id}.npy"
-                    emo_path = dirs["emo"] / f"{sample_id}.npy"
-                    text_path = dirs["text"] / f"{sample_id}.npy"
-                    if all(path.exists() for path in (code_path, cond_path, emo_path, text_path)):
+                    if sample_id in train_ids or sample_id in val_ids:
                         skipped += 1
                         continue
 
-                entry = process_sample(
-                    payload,
-                    tokenizer,
-                    semantic_codec,
-                    semantic_extractor,
-                    gpt,
-                    dirs,
-                )
-                if entry is None:
+                    if args.skip_existing:
+                        code_path = dirs["codes"] / f"{sample_id}.npy"
+                        cond_path = dirs["condition"] / f"{sample_id}.npy"
+                        emo_path = dirs["emo"] / f"{sample_id}.npy"
+                        text_path = dirs["text"] / f"{sample_id}.npy"
+                        if all(path.exists() for path in (code_path, cond_path, emo_path, text_path)):
+                            skipped += 1
+                            continue
+
+                    entry = process_sample(
+                        payload,
+                        tokenizer,
+                        semantic_codec,
+                        semantic_extractor,
+                        gpt,
+                        dirs,
+                    )
+
+                    is_val = assign_to_validation(sample_id, args.val_ratio)
+                    if is_val:
+                        val_file.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                        val_file.flush()
+                        val_ids.add(sample_id)
+                    else:
+                        train_file.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                        train_file.flush()
+                        train_ids.add(sample_id)
+
+                    processed += 1
+                    update_stats_file(stats_output_path, train_ids, val_ids, args.tokenizer, args.gpt_checkpoint)
+                except:
                     continue
-
-                is_val = assign_to_validation(sample_id, args.val_ratio)
-                if is_val:
-                    val_file.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                    val_file.flush()
-                    val_ids.add(sample_id)
-                else:
-                    train_file.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                    train_file.flush()
-                    train_ids.add(sample_id)
-
-                processed += 1
-                update_stats_file(stats_output_path, train_ids, val_ids, args.tokenizer, args.gpt_checkpoint)
-
     finally:
         train_file.close()
         val_file.close()

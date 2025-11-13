@@ -213,14 +213,14 @@ def fix_gpu_numbers(inputs):
 #    if os.path.exists(pretrained_gpt_name[key]) == False:
 #        pretrained_gpt_name[key] = ""
 
-from config import (
+#from config import (
     #GPT_weight_root,
     #GPT_weight_version2root,
-    SoVITS_weight_root,
+    #SoVITS_weight_root,
     #SoVITS_weight_version2root,
-    change_choices,
+    #change_choices,
     #get_weights_names,
-)
+#)
 
 #for root in SoVITS_weight_root + GPT_weight_root:
 #    os.makedirs(root, exist_ok=True)
@@ -1360,18 +1360,18 @@ with gr.Blocks(title="GPT-SoVITS WebUI", analytics_enabled=False, js=js, css=css
                             )
                         with gr.Row():
                             threshold = gr.Textbox(
-                                label=i18n("threshold:音量小于这个值视作静音的备选切割点"), value="-34"
+                                label=i18n("threshold:音量小于这个值视作静音的备选切割点"), value="-60" #-34 default
                             )
                             min_length = gr.Textbox(
                                 label=i18n("min_length:每段最小多长，如果第一段太短一直和后面段连起来直到超过这个值"),
                                 value="4000",
                             )
-                            min_interval = gr.Textbox(label=i18n("min_interval:最短切割间隔"), value="300")
+                            min_interval = gr.Textbox(label=i18n("min_interval:最短切割间隔"), value="10")
                             hop_size = gr.Textbox(
                                 label=i18n("hop_size:怎么算音量曲线，越小精度越大计算量越高（不是精度越大效果越好）"),
                                 value="10",
                             )
-                            max_sil_kept = gr.Textbox(label=i18n("max_sil_kept:切完后静音最多留多长"), value="500")
+                            max_sil_kept = gr.Textbox(label=i18n("max_sil_kept:切完后静音最多留多长"), value="10")
                         with gr.Row():
                             _max = gr.Slider(
                                 minimum=0,
@@ -1551,26 +1551,26 @@ with gr.Blocks(title="GPT-SoVITS WebUI", analytics_enabled=False, js=js, css=css
             #                scale=5,
             #            )
 #
-            #with gr.TabItem("1A-" + i18n("训练集格式化工具")):
-            #    with gr.Accordion(label=i18n("输出logs/实验名目录下应有23456开头的文件和文件夹")):
-            #        with gr.Row():
-            #            with gr.Row():
-            #                inp_text = gr.Textbox(
-            #                    label=i18n("*文本标注文件"),
-            #                    value=r"D:\RVC1006\GPT-SoVITS\raw\xxx.list",
-            #                    interactive=True,
-            #                    scale=10,
-            #                )
-            #            with gr.Row():
-            #                inp_wav_dir = gr.Textbox(
-            #                    label=i18n("*训练集音频文件目录"),
-            #                    # value=r"D:\RVC1006\GPT-SoVITS\raw\xxx",
-            #                    interactive=True,
-            #                    placeholder=i18n(
-            #                        "填切割后音频所在目录！读取的音频文件完整路径=该目录-拼接-list文件里波形对应的文件名（不是全路径）。如果留空则使用.list文件里的绝对全路径。"
-            #                    ),
-            #                    scale=10,
-            #                )
+            with gr.TabItem("1A-" + i18n("训练集格式化工具")):
+                with gr.Accordion(label=i18n("输出logs/实验名目录下应有23456开头的文件和文件夹")):
+                    with gr.Row():
+                        with gr.Row():
+                            inp_text = gr.Textbox(
+                                label=i18n("*文本标注文件"),
+                                value=r"D:\RVC1006\GPT-SoVITS\raw\xxx.list",
+                                interactive=True,
+                                scale=10,
+                            )
+                        with gr.Row():
+                            inp_wav_dir = gr.Textbox(
+                                label=i18n("*训练集音频文件目录"),
+                                # value=r"D:\RVC1006\GPT-SoVITS\raw\xxx",
+                                interactive=True,
+                                placeholder=i18n(
+                                   "填切割后音频所在目录！读取的音频文件完整路径=该目录-拼接-list文件里波形对应的文件名（不是全路径）。如果留空则使用.list文件里的绝对全路径。"
+                               ),
+                               scale=10,
+                            )
 #
             #    with gr.Accordion(label="1Aa-" + process_name_1a):
             #        with gr.Row():
@@ -1660,35 +1660,35 @@ with gr.Blocks(title="GPT-SoVITS WebUI", analytics_enabled=False, js=js, css=css
             #                info1abc = gr.Textbox(label=process_info(process_name_1abc, "info"))
 #
             #pretrained_s2G.change(sync, [pretrained_s2G], [pretrained_s2G_])
-            #open_asr_button.click(
-            #    open_asr,
-            #    [asr_inp_dir, asr_opt_dir, asr_model, asr_size, asr_lang, asr_precision],
-            #    [asr_info, open_asr_button, close_asr_button, path_list, inp_text, inp_wav_dir],
-            #)
-            #close_asr_button.click(close_asr, [], [asr_info, open_asr_button, close_asr_button])
-            #open_slicer_button.click(
-            #    open_slice,
-            #    [
-            #        slice_inp_path,
-            #        slice_opt_root,
-            #        threshold,
-            #        min_length,
-            #        min_interval,
-            #        hop_size,
-            #        max_sil_kept,
-            #        _max,
-            #        alpha,
-            #        n_process,
-            #    ],
-            #    [slicer_info, open_slicer_button, close_slicer_button, asr_inp_dir, denoise_input_dir, inp_wav_dir],
-            #)
-            #close_slicer_button.click(close_slice, [], [slicer_info, open_slicer_button, close_slicer_button])
-            #open_denoise_button.click(
-            #    open_denoise,
-            #    [denoise_input_dir, denoise_output_dir],
-            #    [denoise_info, open_denoise_button, close_denoise_button, asr_inp_dir, inp_wav_dir],
-            #)
-            #close_denoise_button.click(close_denoise, [], [denoise_info, open_denoise_button, close_denoise_button])
+            open_asr_button.click(
+                open_asr,
+                [asr_inp_dir, asr_opt_dir, asr_model, asr_size, asr_lang, asr_precision],
+                [asr_info, open_asr_button, close_asr_button, path_list, inp_text, inp_wav_dir],
+            )
+            close_asr_button.click(close_asr, [], [asr_info, open_asr_button, close_asr_button])
+            open_slicer_button.click(
+                open_slice,
+                [
+                    slice_inp_path,
+                    slice_opt_root,
+                    threshold,
+                    min_length,
+                    min_interval,
+                    hop_size,
+                    max_sil_kept,
+                    _max,
+                    alpha,
+                    n_process,
+                ],
+                [slicer_info, open_slicer_button, close_slicer_button, asr_inp_dir, denoise_input_dir, inp_wav_dir],
+            )
+            close_slicer_button.click(close_slice, [], [slicer_info, open_slicer_button, close_slicer_button])
+            open_denoise_button.click(
+                open_denoise,
+                [denoise_input_dir, denoise_output_dir],
+                [denoise_info, open_denoise_button, close_denoise_button, asr_inp_dir, inp_wav_dir],
+            )
+            close_denoise_button.click(close_denoise, [], [denoise_info, open_denoise_button, close_denoise_button])
 #
             #button1a_open.click(
             #    open1a,

@@ -17,10 +17,12 @@ warnings.filterwarnings("ignore", category=UserWarning)
 
 from omegaconf import OmegaConf
 
+from indextts.text.japanese import g2p
 from indextts.gpt.model_v2 import UnifiedVoice
 from indextts.utils.maskgct_utils import build_semantic_model, build_semantic_codec
 from indextts.utils.checkpoint import load_checkpoint
 from indextts.utils.front import TextNormalizer, TextTokenizer
+from indextts.text.lib.ja.tokenizer import vibrato
 
 from indextts.s2mel.modules.commons import load_checkpoint2, MyModel
 from indextts.s2mel.modules.bigvgan import bigvgan
@@ -31,14 +33,14 @@ from transformers import AutoTokenizer
 #from modelscope import AutoModelForCausalLM
 from huggingface_hub import hf_hub_download
 import safetensors
-from transformers import SeamlessM4TFeatureExtractor, AutoModelForCausalLM
+from transformers import SeamlessM4TFeatureExtractor, AutoModelForCausalLM, BitsAndBytesConfig
 import random
 import torch.nn.functional as F
 
 class IndexTTS2:
     def __init__(
-            self, cfg_path="checkpoints/config.yaml", model_dir="checkpoints", use_fp16=False, device=None,
-            use_cuda_kernel=None,use_deepspeed=False
+            self, cfg_path="checkpoints/config.yaml", model_dir="checkpoints", use_fp16=True, device=None,
+            use_cuda_kernel=True,use_deepspeed=True
     ):
         """
         Args:
@@ -107,8 +109,8 @@ class IndexTTS2:
                 print(">> Failed to load custom CUDA kernel for BigVGAN. Falling back to torch.")
                 print(f"{e!r}")
                 self.use_cuda_kernel = False
-
-        self.extract_features = SeamlessM4TFeatureExtractor.from_pretrained("facebook/w2v-bert-2.0")
+        quantization_config = BitsAndBytesConfig(load_in_4bit=True)
+        self.extract_features = SeamlessM4TFeatureExtractor.from_pretrained("facebook/w2v-bert-2.0", quantization_config = quantization_config)
         self.semantic_model, self.semantic_mean, self.semantic_std = build_semantic_model(
             os.path.join(self.model_dir, self.cfg.w2v_stat))
         self.semantic_model = self.semantic_model.to(self.device)
@@ -133,7 +135,7 @@ class IndexTTS2:
             ignore_modules=[],
             is_distributed=False,
         )
-        self.s2mel = s2mel.to(self.device)
+        self.s2mel = s2mel.half().to(self.device)
         self.s2mel.models['cfm'].estimator.setup_caches(max_batch_size=1, max_seq_length=8192)
         self.s2mel.eval()
         print(">> s2mel weights restored from:", s2mel_path)
@@ -150,7 +152,7 @@ class IndexTTS2:
 
         bigvgan_name = self.cfg.vocoder.name
         self.bigvgan = bigvgan.BigVGAN.from_pretrained(bigvgan_name, use_cuda_kernel=self.use_cuda_kernel)
-        self.bigvgan = self.bigvgan.to(self.device)
+        self.bigvgan = self.bigvgan.half().to(self.device)
         self.bigvgan.remove_weight_norm()
         self.bigvgan.eval()
         print(">> bigvgan weights restored from:", bigvgan_name)
@@ -308,9 +310,9 @@ class IndexTTS2:
 
     def _load_and_cut_audio(self,audio_path,max_audio_length_seconds,verbose=False,sr=None):
         if not sr:
-            audio, sr = librosa.load(audio_path)
+            audio, sr = librosa.load(audio_path, sr=22100)
         else:
-            audio, _ = librosa.load(audio_path,sr=sr)
+            audio, _ = librosa.load(audio_path, sr=22100)
         audio = torch.tensor(audio).unsqueeze(0)
         max_audio_samples = int(max_audio_length_seconds * sr)
 
@@ -419,7 +421,7 @@ class IndexTTS2:
             audio_22k = torchaudio.transforms.Resample(sr, 22050)(audio)
             audio_16k = torchaudio.transforms.Resample(sr, 16000)(audio)
 
-            inputs = self.extract_features(audio_16k, sampling_rate=16000, return_tensors="pt")
+            inputs = self.extract_features(audio_22k, sampling_rate=16000, return_tensors="pt")
             input_features = inputs["input_features"]
             attention_mask = inputs["attention_mask"]
             input_features = input_features.to(self.device)
@@ -427,7 +429,7 @@ class IndexTTS2:
             spk_cond_emb = self.get_emb(input_features, attention_mask)
 
             _, S_ref = self.semantic_codec.quantize(spk_cond_emb)
-            ref_mel = self.mel_fn(audio_22k.to(spk_cond_emb.device).float())
+            ref_mel = self.mel_fn(audio_16k.to(spk_cond_emb.device).float())
             ref_target_lengths = torch.LongTensor([ref_mel.size(2)]).to(ref_mel.device)
             feat = torchaudio.compliance.kaldi.fbank(audio_16k.to(ref_mel.device),
                                                      num_mel_bins=80,
@@ -436,7 +438,7 @@ class IndexTTS2:
             feat = feat - feat.mean(dim=0, keepdim=True)  # feat2另外一个滤波器能量组特征[922, 80]
             style = self.campplus_model(feat.unsqueeze(0))  # 参考音频的全局style2[1,192]
 
-            prompt_condition = self.s2mel.models['length_regulator'](S_ref,
+            prompt_condition = self.s2mel.models['length_regulator'](S_ref.half(),
                                                                      ylens=ref_target_lengths,
                                                                      n_quantizers=3,
                                                                      f0=None)[0]
@@ -483,8 +485,61 @@ class IndexTTS2:
             emo_cond_emb = self.cache_emo_cond
 
         self._set_gr_progress(0.1, "text processing...")
-        text_tokens_list = self.tokenizer.tokenize(text)
-        segments = self.tokenizer.split_segments(text_tokens_list, max_text_tokens_per_segment, quick_streaming_tokens = quick_streaming_tokens)
+        #text_tokens_list = self.tokenizer.tokenize(text)
+
+        # del !? (that not learned, and not need)
+        # replace [,。、] to 、
+        cur_text = text.replace("!", "")
+        cur_text = cur_text.replace("?", "")
+        cur_text = cur_text.replace("！", "")
+        cur_text = cur_text.replace("？", "")
+
+        cur_text = cur_text.replace(",", "、")
+        cur_text = cur_text.replace("、", "、")
+        cur_text = cur_text.replace("。", "、")
+
+        little_segements_list = cur_text.split("、")
+
+        segments = []
+        cur_segment_list = []
+        skip = False
+        for i in range(len(little_segements_list)):
+            lil_segment = little_segements_list[i]
+            if skip:
+                skip = False
+                continue
+
+            if len(lil_segment) > 20:
+                vibrato_tokenizer = vibrato.Tagger("ipa-dic")
+
+                surface_list = []
+                for token in vibrato_tokenizer(lil_segment):
+                    surface = token[0]
+                    surface_list.append(surface)
+
+                half_num = len(surface_list) // 2
+
+                cur_segment_list.append( "".join(surface_list[:half_num] ) )
+                cur_segment_list.append( "".join(surface_list[half_num:] ) )
+
+            elif i +1 != len(little_segements_list) and len(lil_segment) + len( little_segements_list[i+1] ) < 20:
+                lil_segment = lil_segment + "、" + little_segements_list[i + 1]
+                cur_segment_list.append(lil_segment)
+                skip = True
+
+            else:
+                cur_segment_list.append(lil_segment)
+
+        little_segements_list = cur_segment_list
+
+        for lil_segment in little_segements_list:
+            lil_segment = g2p(lil_segment + "。")
+            text_tokens_list = self.tokenizer.tokenize(lil_segment)
+            cur_segments = self.tokenizer.split_segments(text_tokens_list,
+                                                    max_text_tokens_per_segment=int(max_text_tokens_per_segment))
+            segments += cur_segments
+
+        #segments = self.tokenizer.split_segments(text_tokens_list, max_text_tokens_per_segment, quick_streaming_tokens = quick_streaming_tokens)
         segments_count = len(segments)
 
         text_token_ids = self.tokenizer.convert_tokens_to_ids(text_tokens_list)
@@ -530,14 +585,14 @@ class IndexTTS2:
                 print("text_token_syms is same as segment tokens", text_token_syms == sent)
 
             m_start_time = time.perf_counter()
-            with torch.no_grad():
+            with (torch.no_grad()):
                 with torch.amp.autocast(text_tokens.device.type, enabled=self.dtype is not None, dtype=self.dtype):
                     emovec = self.gpt.merge_emovec(
-                        spk_cond_emb,
-                        emo_cond_emb,
-                        torch.tensor([spk_cond_emb.shape[-1]], device=text_tokens.device),
-                        torch.tensor([emo_cond_emb.shape[-1]], device=text_tokens.device),
-                        alpha=emo_alpha
+                            spk_cond_emb,
+                            emo_cond_emb,
+                            torch.tensor([spk_cond_emb.shape[-1]], device=text_tokens.device),
+                            torch.tensor([emo_cond_emb.shape[-1]], device=text_tokens.device),
+                            alpha=emo_alpha
                     )
 
                     if emo_vector is not None:
@@ -618,18 +673,18 @@ class IndexTTS2:
                     m_start_time = time.perf_counter()
                     diffusion_steps = 25
                     inference_cfg_rate = 0.7
-                    latent = self.s2mel.models['gpt_layer'](latent)
+                    latent = self.s2mel.models['gpt_layer'](latent.half()).half()
                     S_infer = self.semantic_codec.quantizer.vq2emb(codes.unsqueeze(1))
                     S_infer = S_infer.transpose(1, 2)
                     S_infer = S_infer + latent
                     target_lengths = (code_lens * 1.72).long()
 
-                    cond = self.s2mel.models['length_regulator'](S_infer,
+                    cond = self.s2mel.models['length_regulator'](S_infer.half(),
                                                                  ylens=target_lengths,
                                                                  n_quantizers=3,
                                                                  f0=None)[0]
-                    cat_condition = torch.cat([prompt_condition, cond], dim=1)
-                    vc_target = self.s2mel.models['cfm'].inference(cat_condition,
+                    cat_condition = torch.cat([prompt_condition, cond], dim=1).float()
+                    vc_target = self.s2mel.models['cfm'].float().inference(cat_condition,
                                                                    torch.LongTensor([cat_condition.size(1)]).to(
                                                                        cond.device),
                                                                    ref_mel, style, None, diffusion_steps,
@@ -638,12 +693,18 @@ class IndexTTS2:
                     s2mel_time += time.perf_counter() - m_start_time
 
                     m_start_time = time.perf_counter()
-                    wav = self.bigvgan(vc_target.float()).squeeze().unsqueeze(0)
+                    wav = self.bigvgan(vc_target.half().squeeze().unsqueeze(0) ).float()
+                    #del upper 20khz noize
+                    wav = torchaudio.transforms.Resample(22100, 20000)(wav.cpu())
+                    wav = torchaudio.transforms.Resample(20000, 22100)(wav.cpu())
+
+
                     print(wav.shape)
                     bigvgan_time += time.perf_counter() - m_start_time
                     wav = wav.squeeze(1)
 
                 wav = torch.clamp(32767 * wav, -32767.0, 32767.0)
+
                 if verbose:
                     print(f"wav shape: {wav.shape}", "min:", wav.min(), "max:", wav.max())
                 # wavs.append(wav[:, :-512])
@@ -702,10 +763,12 @@ class QwenEmotion:
     def __init__(self, model_dir):
         self.model_dir = model_dir
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_dir)
+        quantization_config = BitsAndBytesConfig(load_in_4bit=True)
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_dir,
-            torch_dtype="float16",  # "auto"
-            device_map="auto"
+            #="float16",  # "auto"
+            device_map="auto",
+            quantization_config = quantization_config
         )
         self.prompt = "文本情感分类"
         self.cn_key_to_en = {

@@ -25,7 +25,7 @@ parser.add_argument("--verbose", action="store_true", default=False, help="Enabl
 parser.add_argument("--port", type=int, default=7860, help="Port to run the web UI on")
 parser.add_argument("--host", type=str, default="0.0.0.0", help="Host to run the web UI on")
 parser.add_argument("--model_dir", type=str, default="./checkpoints", help="Model checkpoints directory")
-parser.add_argument("--fp16", action="store_true", default=False, help="Use FP16 for inference if available")
+parser.add_argument("--fp16", action="store_true", default=True, help="Use FP16 for inference if available")
 parser.add_argument("--deepspeed", action="store_true", default=False, help="Use DeepSpeed to accelerate if available")
 parser.add_argument("--cuda_kernel", action="store_true", default=False, help="Use CUDA kernel for inference if available")
 parser.add_argument("--gui_seg_tokens", type=int, default=120, help="GUI: Max tokens per generation segment")
@@ -50,6 +50,7 @@ for file in [
 import gradio as gr
 from indextts.infer_v2 import IndexTTS2
 from indextts.text.japanese import g2p
+from indextts.text.lib.ja.tokenizer import vibrato
 from tools.i18n.i18n import I18nAuto
 
 i18n = I18nAuto(language="Auto")
@@ -154,7 +155,7 @@ def gen_single(emo_control_method,prompt, text,
         emo_text = None
 
     print(f"Emo control mode:{emo_control_method},weight:{emo_weight},vec:{vec}")
-    output = tts.infer(spk_audio_prompt=prompt, text= g2p(text) ,
+    output = tts.infer(spk_audio_prompt=prompt, text= text,
                        output_path=output_path,
                        emo_audio_prompt=emo_ref_path, emo_alpha=emo_weight,
                        emo_vector=vec,
@@ -245,8 +246,9 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
                                       value="",
                                       info=i18n("例如：委屈巴巴、危险在悄悄逼近"))
 
-        with gr.Row(visible=False) as emo_weight_group:
-            emo_weight = gr.Slider(label=i18n("情感权重"), minimum=0.0, maximum=1.0, value=0.65, step=0.01)
+        #with gr.Row(visible=False) as emo_weight_group:
+        with gr.Row() as emo_weight_group:
+            emo_weight = gr.Slider(label=i18n("情感权重"), minimum=0.1, maximum=1, value=0.1, step=0.1)
 
         with gr.Accordion(i18n("高级生成参数设置"), open=False, visible=True) as advanced_settings_group:
             with gr.Row():
@@ -254,14 +256,14 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
                     gr.Markdown(f"**{i18n('GPT2 采样设置')}** _{i18n('参数会影响音频多样性和生成速度详见')} [Generation strategies](https://huggingface.co/docs/transformers/main/en/generation_strategies)._")
                     with gr.Row():
                         do_sample = gr.Checkbox(label="do_sample", value=True, info=i18n("是否进行采样"))
-                        temperature = gr.Slider(label="temperature", minimum=0.1, maximum=0.5, value=0.1, step=0.01)
+                        temperature = gr.Slider(label="temperature", minimum=1, maximum=1, value=1, step=1)
                     with gr.Row():
-                        top_p = gr.Slider(label="top_p", minimum=0.9, maximum=1.0, value=0.99, step=0.0001)
-                        top_k = gr.Slider(label="top_k", minimum=50, maximum=1000, value=50, step=1)
+                        top_p = gr.Slider(label="top_p", minimum=0.1, maximum=0.1, value=0.1, step=1)
+                        top_k = gr.Slider(label="top_k", minimum=1, maximum=1, value=1, step=1)
                         num_beams = gr.Slider(label="num_beams", value=1, minimum=1, maximum=1, step=1)
                     with gr.Row():
-                        repetition_penalty = gr.Number(label="repetition_penalty", precision=None, value=10.0, minimum=0.1, maximum=20.0, step=0.1)
-                        length_penalty = gr.Number(label="length_penalty", precision=None, value=0.0, minimum=-2.0, maximum=2.0, step=0.1)
+                        repetition_penalty = gr.Number(label="repetition_penalty", precision=None, value=1.0, minimum=1.0, maximum=1.0, step=0.1)
+                        length_penalty = gr.Number(label="length_penalty", precision=None, value=0.0, minimum=0.0, maximum=0.0, step=0.0)
                     max_mel_tokens = gr.Slider(label="max_mel_tokens", value=1500, minimum=50, maximum=tts.cfg.gpt.max_mel_tokens, step=10, info=i18n("生成Token最大数量，过小导致音频被截断"), key="max_mel_tokens")
                     # with gr.Row():
                     #     typical_sampling = gr.Checkbox(label="typical_sampling", value=False, info="不建议使用")
@@ -338,14 +340,60 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
 
     def on_input_text_change(text, max_text_tokens_per_segment):
         if text and len(text) > 0:
-            text_tokens_list = tts.tokenizer.tokenize(text)
 
-            segments = tts.tokenizer.split_segments(text_tokens_list, max_text_tokens_per_segment=int(max_text_tokens_per_segment))
+
+            #del !? (that not learned, and not need)
+            # replace [,。、] to 、
+            text = text.replace("!", "")
+            text = text.replace("?", "")
+            text = text.replace("！", "")
+            text = text.replace("？", "")
+
+            text = text.replace(",", "、")
+            text = text.replace("、", "、")
+            text = text.replace("。", "、")
+
+            little_segements_list = text.split("、")
             data = []
-            for i, s in enumerate(segments):
-                segment_str = ''.join(s)
-                tokens_count = len(s)
-                data.append([i, segment_str, tokens_count])
+            cur_segment_list = []
+            skip = False
+            for i in range(len(little_segements_list)):
+                lil_segment = little_segements_list[i]
+                if skip:
+                    skip = False
+                    continue
+
+                if len(lil_segment) > 20:
+                    vibrato_tokenizer = vibrato.Tagger("ipa-dic")
+
+                    surface_list = []
+                    for token in vibrato_tokenizer(lil_segment):
+                        surface = token[0]
+                        surface_list.append(surface)
+
+                    half_num = len(surface_list) // 2
+
+                    cur_segment_list.append("".join(surface_list[:half_num]))
+                    cur_segment_list.append("".join(surface_list[half_num:]))
+
+                elif i + 1 != len(little_segements_list) and len(lil_segment) + len(little_segements_list[i+1] ) < 20:
+                    lil_segment = lil_segment + "、" + little_segements_list[i+1]
+                    cur_segment_list.append(lil_segment)
+                    skip = True
+                else:
+                    cur_segment_list.append(lil_segment)
+
+
+            little_segements_list = cur_segment_list
+            for lil_segment in little_segements_list:
+                lil_segment = g2p(lil_segment + "。")
+                text_tokens_list = tts.tokenizer.tokenize(lil_segment)
+                segments = tts.tokenizer.split_segments(text_tokens_list, max_text_tokens_per_segment=int(max_text_tokens_per_segment))
+
+                for i, s in enumerate(segments):
+                    segment_str = ''.join(s)
+                    tokens_count = len(s)
+                    data.append([i, segment_str, tokens_count])
             return {
                 segments_preview: gr.update(value=data, visible=True, type="array"),
             }
@@ -382,7 +430,7 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
                     gr.update(visible=False),
                     gr.update(visible=False),
                     gr.update(visible=False),
-                    gr.update(visible=False)
+                    gr.update(visible=True)
                     )
 
     emo_control_method.change(on_method_change,

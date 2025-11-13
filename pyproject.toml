@@ -92,7 +92,6 @@ dependencies = [
   # Use "wetext" on Windows/Mac, otherwise "WeTextProcessing" on Linux.
   "wetext>=0.0.9; sys_platform != 'linux'",
   "WeTextProcessing; sys_platform == 'linux'",
-  "x-transformers>=2.10.2",
   "zstandard>=0.25.0",
   "vibrato>=0.2.0",
   "sudachipy>=0.6.10",
@@ -103,7 +102,6 @@ dependencies = [
   "jaconv>=0.4.0",
   "kanalizer>=0.1.1",
   "pykakasi>=2.3.0",
-  "nltk>=3.9.1",
   "speach>=0.1a8",
   "google-re2>=1.1.20250805",
   "split-lang>=2.1.1",

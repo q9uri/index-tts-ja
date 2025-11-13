@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import sys
 import numpy as np
 import traceback
@@ -36,7 +37,7 @@ def slice(inp, opt_root, threshold, min_length, min_interval, hop_size, max_sil_
                 elif ".wav" in str(ii):
                     input.append(ii)
 
-            elif ".wav" in str(i):
+            elif Path(i).suffix in (".flac", ".wav"):
                 input.append(i)
 
     else:
@@ -55,21 +56,23 @@ def slice(inp, opt_root, threshold, min_length, min_interval, hop_size, max_sil_
         # print(inp_path)
         try:
             name = os.path.basename(inp_path)
-            audio = load_audio(inp_path, 32000)
+            audio = load_audio(inp_path, 22100)
             # print(audio.shape)
             for chunk, start, end in slicer.slice(audio):  # start和end是帧数
                 tmp_max = np.abs(chunk).max()
                 if tmp_max > 1:
                     chunk /= tmp_max
                 chunk = (chunk / tmp_max * (_max * alpha)) + (1 - alpha) * chunk
-
-                out_name = xxhash.xxh64(bytes(chunk)).hexdigest()
-                wavfile.write(
-                    "%s/%s_%010d_%010d.wav" % (opt_root, out_name, start, end),
-                    32000,
-                    # chunk.astype(np.float32),
-                    (chunk * 32767).astype(np.int16),
-                )
+                frame = end - start
+                sec = frame / 22100
+                if 4 > sec > 2:
+                    out_name = xxhash.xxh64(bytes(chunk)).hexdigest()
+                    wavfile.write(
+                        "%s/%s_%010d_%010d.wav" % (opt_root, out_name, start, end),
+                        22100,
+                        # chunk.astype(np.float32),
+                        (chunk * 32767).astype(np.int16),
+                    )
 
         except:
             print(inp_path, "->fail->", traceback.format_exc())

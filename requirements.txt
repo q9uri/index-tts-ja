@@ -15,7 +15,7 @@ opencc
 faster_whisper
 ctranslate2>=4.0,<5
 fastapi[standard]>=0.115.2
-x_transformers
+#x_transformers
 pydantic<=2.10.6
 tokenizers>=0.13,<1
 av>=11
@@ -25,9 +25,10 @@ numpy<2
 numba
 llvmlite
 scipy
-torch
+torch==2.8.0
+ninja==1.13.0
 torchmetrics<=1.5
-pytorch-lightning>=2.4
+#pytorch-lightning>=2.4
 nvidia-ml-py
 pandas
 scikit-learn
@@ -44,3 +45,11 @@ soundfile
 pydub
 librosa==0.10.2
 pyworld-prebuilt==0.3.5.post1
+trl
+
+sudachipy
+sudachidict_full
+jpreprocess
+jaconv
+kanalizer
+bitsandbytes

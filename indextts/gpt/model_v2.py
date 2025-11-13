@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-import transformers
+#import transformers
 from transformers import GPT2Config, LogitsProcessorList
 from indextts.gpt.transformers_gpt2 import GPT2PreTrainedModel, GPT2Model
 
@@ -222,6 +222,7 @@ class ConditioningEncoder(nn.Module):
                  mean=False):
         super().__init__()
         attn = []
+
         self.init = nn.Conv1d(spec_dim, embedding_dim, kernel_size=1)
         for a in range(attn_blocks):
             attn.append(AttentionBlock(embedding_dim, num_attn_heads))
@@ -435,7 +436,8 @@ class UnifiedVoice(nn.Module):
             self.ds_engine = deepspeed.init_inference(model=self.inference_model,
                                                       mp_size=1,
                                                       replace_with_kernel_inject=True,
-                                                      dtype=torch.float16)
+
+                                                      dtype=torch.int8)
             self.inference_model = self.ds_engine.module.eval()
         elif use_deepspeed and torch.cuda.is_available():
             import deepspeed
