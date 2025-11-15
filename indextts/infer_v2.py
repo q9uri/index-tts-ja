@@ -500,6 +500,8 @@ class IndexTTS2:
 
         little_segements_list = cur_text.split("、")
 
+        pause_list = []
+
         segments = []
         cur_segment_list = []
         skip = False
@@ -525,15 +527,17 @@ class IndexTTS2:
             elif i +1 != len(little_segements_list) and len(lil_segment) + len( little_segements_list[i+1] ) < 20:
                 lil_segment = lil_segment + "、" + little_segements_list[i + 1]
                 cur_segment_list.append(lil_segment)
+                pause_list.append(i)
                 skip = True
 
             else:
                 cur_segment_list.append(lil_segment)
+                pause_list.append(i)
 
         little_segements_list = cur_segment_list
 
         for lil_segment in little_segements_list:
-            lil_segment = g2p(lil_segment + "。")
+            lil_segment = g2p(lil_segment)
             text_tokens_list = self.tokenizer.tokenize(lil_segment)
             cur_segments = self.tokenizer.split_segments(text_tokens_list,
                                                     max_text_tokens_per_segment=int(max_text_tokens_per_segment))
@@ -694,9 +698,9 @@ class IndexTTS2:
 
                     m_start_time = time.perf_counter()
                     wav = self.bigvgan(vc_target.half().squeeze().unsqueeze(0) ).float()
-                    #del upper 20khz noize
-                    wav = torchaudio.transforms.Resample(22100, 20000)(wav.cpu())
-                    wav = torchaudio.transforms.Resample(20000, 22100)(wav.cpu())
+                    #del upper 16khz noize
+                    wav = torchaudio.transforms.Resample(22050, 16000)(wav.cpu())
+                    wav = torchaudio.transforms.Resample(16000, 22050)(wav.cpu())
 
 
                     print(wav.shape)
@@ -709,6 +713,19 @@ class IndexTTS2:
                     print(f"wav shape: {wav.shape}", "min:", wav.min(), "max:", wav.max())
                 # wavs.append(wav[:, :-512])
                 wavs.append(wav.cpu())  # to cpu before saving
+
+                channel_size = wavs[0].size(0)
+                # get silence tensor
+                if seg_idx in pause_list:
+                    sil_dur = int(sampling_rate * 1000 / 1000.0)  # 1000ms = 1s
+                    sil_tensor = torch.zeros(channel_size, sil_dur)
+                    wavs.append(sil_tensor)
+
+                else:
+                    sil_dur = int(sampling_rate * 500 / 1000.0)  # 500ms = 0.5s
+                    sil_tensor = torch.zeros(channel_size, sil_dur)
+                    wavs.append(sil_tensor)
+
                 if stream_return:
                     yield wav.cpu()
                     if silence == None:

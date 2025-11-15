@@ -50,7 +50,17 @@ python .\tools\preprocess_japanese.py --manifest output/asr_opt_ami/slicer_opt.l
 python tools/build_gpt_prompt_pairs.py --manifest ./processed_data_amitaro/train_manifest.jsonl --output ./processed_data_amitaro/train_manifest_2.jsonl  
 python tools/build_gpt_prompt_pairs.py --manifest ./processed_data_amitaro/val_manifest.jsonl --output ./processed_data_amitaro/val_manifest_2.jsonl  
   
-python trainers/train_gpt_v2.py --train-manifest ./processed_data_amitaro/train_manifest_2.jsonl --val-manifest ./processed_data_amitaro/val_manifest_2.jsonl --tokenizer checkpoints/japanese_bpe.model --max-steps 1000  --batch-size 1 --warmup-steps 0 --amp
+python trainers/train_gpt_v2.py --train-manifest ./processed_data_amitaro/train_manifest_2.jsonl --val-manifest ./processed_data_amitaro/val_manifest_2.jsonl --tokenizer checkpoints/japanese_bpe.model --epochs 5  --batch-size 1 --warmup-steps 0 --amp
+
+
+#  single speeker ft demo (amitaro's corpus, she licensed corpus)
+'''
+python .\tools\preprocess_japanese.py --manifest output/asr_opt_ami_yofukashi/slicer_opt_ami_yofukashi.list --tokenizer checkpoints/japanese_bpe.model --output-dir processed_data_ami_yofukashi
+   
+python tools/build_gpt_prompt_pairs.py --manifest ./processed_data_ami_yofukashi/train_manifest.jsonl --output ./processed_data_ami_yofukashi/train_manifest_2.jsonl  
+python tools/build_gpt_prompt_pairs.py --manifest ./processed_data_ami_yofukashi/val_manifest.jsonl --output ./processed_data_ami_yofukashi/val_manifest_2.jsonl  
+  
+python trainers/train_gpt_v2.py --train-manifest ./processed_data_ami_yofukashi/train_manifest_2.jsonl --val-manifest ./processed_data_ami_yofukashi/val_manifest_2.jsonl --tokenizer checkpoints/japanese_bpe.model --epochs 1  --batch-size 1 --warmup-steps 0 --amp
 
 
 #  single speeker ft demo (jvnv corpus, cc by sa 4.0 )

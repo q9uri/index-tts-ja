@@ -256,13 +256,13 @@ with gr.Blocks(title="IndexTTS Demo") as demo:
                     gr.Markdown(f"**{i18n('GPT2 采样设置')}** _{i18n('参数会影响音频多样性和生成速度详见')} [Generation strategies](https://huggingface.co/docs/transformers/main/en/generation_strategies)._")
                     with gr.Row():
                         do_sample = gr.Checkbox(label="do_sample", value=True, info=i18n("是否进行采样"))
-                        temperature = gr.Slider(label="temperature", minimum=1, maximum=1, value=1, step=1)
+                        temperature = gr.Slider(label="temperature", minimum=0.1, maximum=2, value=0.8, step=0.1)
                     with gr.Row():
-                        top_p = gr.Slider(label="top_p", minimum=0.1, maximum=0.1, value=0.1, step=1)
-                        top_k = gr.Slider(label="top_k", minimum=1, maximum=1, value=1, step=1)
-                        num_beams = gr.Slider(label="num_beams", value=1, minimum=1, maximum=1, step=1)
+                        top_p = gr.Slider(label="top_p", minimum=0.1, maximum=1, value=0.8, step=0.1)
+                        top_k = gr.Slider(label="top_k", minimum=1, maximum=100, value=30, step=1)
+                        num_beams = gr.Slider(label="num_beams", value=3, minimum=1, maximum=10, step=1)
                     with gr.Row():
-                        repetition_penalty = gr.Number(label="repetition_penalty", precision=None, value=1.0, minimum=1.0, maximum=1.0, step=0.1)
+                        repetition_penalty = gr.Number(label="repetition_penalty", precision=None, value=10.0, minimum=0.1, maximum=20.0, step=0.1)
                         length_penalty = gr.Number(label="length_penalty", precision=None, value=0.0, minimum=0.0, maximum=0.0, step=0.0)
                     max_mel_tokens = gr.Slider(label="max_mel_tokens", value=1500, minimum=50, maximum=tts.cfg.gpt.max_mel_tokens, step=10, info=i18n("生成Token最大数量，过小导致音频被截断"), key="max_mel_tokens")
                     # with gr.Row():
